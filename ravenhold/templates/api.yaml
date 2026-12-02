@@ -56,6 +56,23 @@ spec:
             - name: Anthropic__ApiKey
               value: ""
             {{- end }}
+            {{- if .Values.rabbitmq.enabled }}
+            {{- $rabbitSecret := required "rabbitmq.existingSecret is required when rabbitmq.enabled: the Secret holding RABBITMQ_DEFAULT_USER and RABBITMQ_DEFAULT_PASS" .Values.rabbitmq.existingSecret }}
+            - name: TradingCore__RabbitMq__Host
+              value: {{ include "ravenhold.fullname" . }}-rabbitmq
+            - name: TradingCore__RabbitMq__Port
+              value: "5672"
+            - name: TradingCore__RabbitMq__UserName
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $rabbitSecret }}
+                  key: RABBITMQ_DEFAULT_USER
+            - name: TradingCore__RabbitMq__Password
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $rabbitSecret }}
+                  key: RABBITMQ_DEFAULT_PASS
+            {{- end }}
           envFrom:
             - secretRef:
                 name: {{ .Values.api.existingSecret }}
