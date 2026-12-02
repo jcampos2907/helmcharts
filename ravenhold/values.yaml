@@ -146,6 +146,29 @@ rsshub:
     CACHE_EXPIRE: "600"
   resources: {}
 
+# RabbitMQ, the Trading module's message transport. Off by default; when on it is one cluster-internal instance
+# (single-replica StatefulSet, ClusterIP Service on 5672, no ingress). Sized for the small nodes: memory request 256Mi,
+# limit 512Mi, and vm_memory_high_watermark.absolute 384MiB, below the limit so RabbitMQ throttles publishers before
+# the kernel kills it. The Secret (synced from OpenBao kv/apps/ravenhold/rabbitmq) holds the keys
+# RABBITMQ_DEFAULT_USER and RABBITMQ_DEFAULT_PASS; the chart never carries a credential.
+rabbitmq:
+  enabled: false
+  image:
+    repository: rabbitmq
+    tag: "4.1.4"
+    pullPolicy: IfNotPresent
+  existingSecret: ravenhold-rabbitmq
+  persistence:
+    size: 2Gi
+    storageClass: ""   # empty: the cluster default
+  memoryHighWatermark: 384MiB
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
 # IB Gateway, headless. Both are off by default so empty credentials never trigger repeated failed logins.
 # Secret keys: TWS_USERID, TWS_PASSWORD, and optionally VNC_SERVER_PASSWORD.
 ibGateway:

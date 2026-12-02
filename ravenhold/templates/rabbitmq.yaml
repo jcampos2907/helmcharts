@@ -1,0 +1,108 @@
+{{- if .Values.rabbitmq.enabled }}
+{{- $secret := required "rabbitmq.existingSecret is required when rabbitmq.enabled: the Secret holding RABBITMQ_DEFAULT_USER and RABBITMQ_DEFAULT_PASS" .Values.rabbitmq.existingSecret }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ravenhold.fullname" . }}-rabbitmq
+  labels:
+    {{- include "ravenhold.labels" (dict "ctx" . "component" "rabbitmq") | nindent 4 }}
+data:
+  10-ravenhold.conf: |
+    vm_memory_high_watermark.absolute = {{ .Values.rabbitmq.memoryHighWatermark }}
+    loopback_users = none
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "ravenhold.fullname" . }}-rabbitmq
+  labels:
+    {{- include "ravenhold.labels" (dict "ctx" . "component" "rabbitmq") | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ include "ravenhold.fullname" . }}-rabbitmq
+  selector:
+    matchLabels:
+      {{- include "ravenhold.selectorLabels" (dict "ctx" . "component" "rabbitmq") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ravenhold.selectorLabels" (dict "ctx" . "component" "rabbitmq") | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 999
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: rabbitmq
+          image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
+          imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: RABBITMQ_DEFAULT_USER
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: RABBITMQ_DEFAULT_PASS
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+            - name: config
+              mountPath: /etc/rabbitmq/conf.d/10-ravenhold.conf
+              subPath: 10-ravenhold.conf
+              readOnly: true
+          {{- with .Values.rabbitmq.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "ravenhold.fullname" . }}-rabbitmq
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.rabbitmq.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.rabbitmq.persistence.size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ravenhold.fullname" . }}-rabbitmq
+  labels:
+    {{- include "ravenhold.labels" (dict "ctx" . "component" "rabbitmq") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ravenhold.selectorLabels" (dict "ctx" . "component" "rabbitmq") | nindent 4 }}
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+{{- end }}
