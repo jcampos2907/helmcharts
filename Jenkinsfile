@@ -36,6 +36,7 @@ pipeline {
             chart_dir=$(dirname "$chart")
             echo "==> Packaging chart at $chart_dir"
             helm lint "$chart_dir"
+            helm template "$chart_dir" > /dev/null
             helm package "$chart_dir" --destination dist
           done
 
@@ -46,6 +47,7 @@ pipeline {
     }
 
     stage('Publish to githubPages repo') {
+      when { branch 'main' }
       steps {
         withCredentials([usernamePassword(
           credentialsId: 'github-pat',
@@ -62,7 +64,30 @@ pipeline {
             git config user.email "jenkins@local"
 
             mkdir -p charts
-            cp -f ../dist/*.tgz charts/
+            conflicts=0
+            for pkg in ../dist/*.tgz; do
+              name=$(basename "$pkg")
+              if [ -e "charts/$name" ]; then
+                cmp_dir=$(mktemp -d)
+                mkdir -p "$cmp_dir/published" "$cmp_dir/built"
+                tar -xzf "charts/$name" -C "$cmp_dir/published"
+                tar -xzf "$pkg" -C "$cmp_dir/built"
+                if diff -r "$cmp_dir/published" "$cmp_dir/built" > /dev/null; then
+                  echo "$name is already published and unchanged: skipped"
+                else
+                  echo "ERROR: $name is already published with different content; bump the chart version" >&2
+                  conflicts=1
+                fi
+                rm -rf "$cmp_dir"
+              else
+                cp -n "$pkg" charts/
+                echo "$name will be published"
+              fi
+            done
+            if [ "$conflicts" -ne 0 ]; then
+              echo "Refusing to overwrite published chart versions" >&2
+              exit 1
+            fi
 
             if [ -f charts/index.yaml ]; then
               helm repo index charts --url "https://${CHARTS_REPO_OWNER}.github.io/charts" --merge charts/index.yaml
