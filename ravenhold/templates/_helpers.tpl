@@ -266,11 +266,10 @@ The IB Gateway endpoints analytics connects to, for whichever gateways are enabl
 {{- end }}
 
 {{/*
-The bootstrap Job's name: suffixed with a short hash of the analytics image, so every new image renders a new Job
-(a Job's pod template is immutable) while the same image renders the same name (never .Release.Revision).
+The bootstrap Job's name: suffixed with a short hash of its whole spec, so any change renders a new Job (a Job's pod
+template is immutable) while the same spec renders the same name (never .Release.Revision).
 NOTES.txt uses this same template for the log command.
 */}}
 {{- define "ravenhold.bootstrapJobName" -}}
-{{- $image := include "ravenhold.image" (dict "image" .Values.analytics.image "ctx" . "component" "analytics") }}
-{{- printf "%s-bootstrap-%s" (include "ravenhold.fullname" . | trunc 44 | trimSuffix "-") (sha256sum $image | trunc 8) }}
+{{- printf "%s-bootstrap-%s" (include "ravenhold.fullname" . | trunc 44 | trimSuffix "-") (include "ravenhold.bootstrapJobSpec" . | sha256sum | trunc 8) }}
 {{- end }}
