@@ -84,6 +84,47 @@ Database credentials as env vars, for the $(DB_USER)/$(DB_PASSWORD) references b
 {{- end }}
 
 {{/*
+The KEYRING__* environment (how data keys are wrapped), the only template that builds it. Call with
+(dict "ctx" . "component" "api"); the component picks the default OpenBao role "ravenhold-<component>" unless
+keyring.vault.auth.role is set. The KEYRING__VAULT__* entries are emitted only for the vault-transit provider.
+*/}}
+{{- define "ravenhold.keyringEnv" -}}
+{{- $k := .ctx.Values.keyring }}
+{{- if not (has $k.provider (list "local" "vault-transit")) }}
+{{- fail (printf "keyring.provider must be local or vault-transit, got %q" (toString $k.provider)) }}
+{{- end -}}
+- name: KEYRING__PROVIDER
+  value: {{ $k.provider | quote }}
+- name: KEYRING__KEYPREFIX
+  value: {{ $k.keyPrefix | quote }}
+{{- if eq $k.provider "vault-transit" }}
+{{- $v := $k.vault }}
+- name: KEYRING__VAULT__ADDRESS
+  value: {{ required "keyring.vault.address is required when keyring.provider is vault-transit" $v.address | quote }}
+- name: KEYRING__VAULT__MOUNT
+  value: {{ $v.mount | quote }}
+{{- with $v.namespace }}
+- name: KEYRING__VAULT__NAMESPACE
+  value: {{ . | quote }}
+{{- end }}
+- name: KEYRING__VAULT__AUTH__METHOD
+  value: {{ $v.auth.method | quote }}
+- name: KEYRING__VAULT__AUTH__ROLE
+  value: {{ $v.auth.role | default (printf "ravenhold-%s" .component) | quote }}
+- name: KEYRING__VAULT__AUTH__MOUNT
+  value: {{ $v.auth.mount | quote }}
+- name: KEYRING__VAULT__AUTH__JWTPATH
+  value: {{ $v.auth.jwtPath | quote }}
+{{- with $v.caCertFile }}
+- name: KEYRING__VAULT__CACERTFILE
+  value: {{ . | quote }}
+{{- end }}
+- name: KEYRING__VAULT__TIMEOUTSECONDS
+  value: {{ $v.timeoutSeconds | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
 Environment of the api container and the migration Job: plain values, then every key of the existing Secret.
 The Job deliberately never sets Migrations__RunOnBoot, so the boot block (migrations) runs in it.
 */}}
@@ -97,6 +138,7 @@ The Job deliberately never sets Migrations__RunOnBoot, so the boot block (migrat
 - name: {{ $k }}
   value: {{ $v | quote }}
 {{- end }}
+{{- include "ravenhold.keyringEnv" (dict "ctx" . "component" "api") | nindent 0 }}
 {{- if .Values.ibGateway.live.enabled }}
 - name: GatewayScreen__Live__Host
   value: {{ include "ravenhold.fullname" . }}-ib-gateway
@@ -173,6 +215,7 @@ URL with its credentials, and the Anthropic federation variables. RSSHUB_URL is 
 - name: DATABASE_URL
   value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:%v/%s?sslmode=%s" .Values.database.host .Values.database.port .Values.database.name .Values.database.sslMode | quote }}
 {{- end }}
+{{- include "ravenhold.keyringEnv" (dict "ctx" . "component" "analytics") | nindent 0 }}
 {{- if .Values.analytics.anthropicFederation.enabled }}
 {{- /* Workload identity federation: the SDK exchanges the projected token for an Anthropic access token.
        An ANTHROPIC_API_KEY in the secret still wins over this. */}}

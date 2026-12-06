@@ -125,6 +125,7 @@ spec:
             - name: DATABASE_URL
               value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:%v/%s?sslmode=%s" .Values.database.host .Values.database.port .Values.database.name .Values.database.sslMode | quote }}
             {{- end }}
+            {{- include "ravenhold.keyringEnv" (dict "ctx" . "component" "gateway-controller") | nindent 12 }}
             - name: GATEWAY_NAMESPACE
               value: {{ .Release.Namespace | quote }}
             - name: GATEWAY_IMAGE
