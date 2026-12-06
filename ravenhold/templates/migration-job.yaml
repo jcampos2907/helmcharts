@@ -16,6 +16,9 @@ spec:
         {{- include "ravenhold.selectorLabels" (dict "ctx" . "component" "migrations") | nindent 8 }}
     spec:
       restartPolicy: Never
+      {{- if eq .Values.keyring.provider "vault-transit" }}
+      serviceAccountName: {{ include "ravenhold.analyticsServiceAccountName" . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -30,7 +33,15 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.api.existingSecret }}
+          {{- if eq .Values.keyring.provider "vault-transit" }}
+          volumeMounts:
+            {{- include "ravenhold.keyringTokenMount" . | nindent 12 }}
+          {{- end }}
           {{- with .Values.migrations.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      {{- if eq .Values.keyring.provider "vault-transit" }}
+      volumes:
+        {{- include "ravenhold.keyringTokenVolume" . | nindent 8 }}
+      {{- end }}

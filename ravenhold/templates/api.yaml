@@ -1,4 +1,5 @@
 {{- $federation := .Values.api.anthropicFederation.enabled }}
+{{- $transit := eq .Values.keyring.provider "vault-transit" }}
 {{- if and $federation (not .Values.analytics.anthropicFederation.enabled) }}
 {{- fail "api.anthropicFederation.enabled needs analytics.anthropicFederation.enabled: the api reuses the analytics identity, rule and token settings" }}
 {{- end }}
@@ -25,9 +26,9 @@ spec:
       labels:
         {{- include "ravenhold.selectorLabels" (dict "ctx" . "component" "api") | nindent 8 }}
     spec:
-      {{- if $federation }}
-      # Mimir's live chat calls Claude from the api: it runs as the analytics ServiceAccount, the subject the
-      # Anthropic federation rule trusts. That ServiceAccount mounts no Kubernetes API token.
+      {{- if or $federation $transit }}
+      # The api runs as the analytics ServiceAccount: the subject the Anthropic federation rule trusts and the one
+      # the OpenBao roles bind. That ServiceAccount mounts no Kubernetes API token; only the projected tokens below.
       serviceAccountName: {{ include "ravenhold.analyticsServiceAccountName" . }}
       {{- end }}
       {{- with .Values.imagePullSecrets }}
@@ -76,9 +77,14 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.api.existingSecret }}
-          {{- if $federation }}
+          {{- if or $federation $transit }}
           volumeMounts:
+            {{- if $federation }}
             {{- include "ravenhold.anthropicFederationMount" . | nindent 12 }}
+            {{- end }}
+            {{- if $transit }}
+            {{- include "ravenhold.keyringTokenMount" . | nindent 12 }}
+            {{- end }}
           {{- end }}
           readinessProbe:
             httpGet:
@@ -93,9 +99,14 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-      {{- if $federation }}
+      {{- if or $federation $transit }}
       volumes:
+        {{- if $federation }}
         {{- include "ravenhold.anthropicFederationVolume" . | nindent 8 }}
+        {{- end }}
+        {{- if $transit }}
+        {{- include "ravenhold.keyringTokenVolume" . | nindent 8 }}
+        {{- end }}
       {{- end }}
 ---
 apiVersion: v1

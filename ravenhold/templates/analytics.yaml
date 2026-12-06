@@ -58,6 +58,9 @@ spec:
             {{- if .Values.analytics.anthropicFederation.enabled }}
             {{- include "ravenhold.anthropicFederationMount" . | nindent 12 }}
             {{- end }}
+            {{- if eq .Values.keyring.provider "vault-transit" }}
+            {{- include "ravenhold.keyringTokenMount" . | nindent 12 }}
+            {{- end }}
           {{- with .Values.analytics.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -108,6 +111,9 @@ spec:
         # Kubernetes projected service-account token for Anthropic workload identity federation; the kubelet
         # rotates it and the SDK re-reads the file.
         {{- include "ravenhold.anthropicFederationVolume" . | nindent 8 }}
+        {{- end }}
+        {{- if eq .Values.keyring.provider "vault-transit" }}
+        {{- include "ravenhold.keyringTokenVolume" . | nindent 8 }}
         {{- end }}
         {{- if .Values.rsshub.enabled }}
         - name: rsshub-entrypoint

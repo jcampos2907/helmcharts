@@ -27,6 +27,25 @@ database:
 
 # Empty image tags fall back to the Chart appVersion. CI pins each component's tag (the commit it was built from).
 
+# How the app wraps its data keys (KEYRING__* env on the api, analytics, bootstrap and migration Jobs and the gateway
+# controller). `local` keeps the master keys in the component Secrets; `vault-transit` wraps them in OpenBao Transit.
+keyring:
+  provider: local            # local | vault-transit
+  keyPrefix: ravenhold       # prefix of the Transit key names (ravenhold-<holder>)
+  vault:                     # read only with provider vault-transit
+    address: ""              # OpenBao URL, e.g. https://vault.example.org
+    mount: transit           # Transit mount path
+    namespace: ""            # OpenBao namespace; empty for none
+    auth:
+      method: kubernetes     # auth method of the login
+      role: ravenhold        # role prefix: each pod logs in as <role>-<component> (api, analytics, gateway-controller), the roles openbao/transit/setup.sh writes
+      mount: kubernetes      # auth mount path
+      audience: openbao      # audience of the projected service-account token; the roles' audience
+      expirationSeconds: 3600  # lifetime of the projected token (600 or more); the kubelet rotates it
+      jwtPath: /var/run/secrets/openbao/token   # service-account token file the login reads; the token is mounted exactly here
+    caCertFile: ""           # CA bundle file for the OpenBao TLS certificate; empty for the system roots
+    timeoutSeconds: 10       # per-request timeout
+
 api:
   image:
     repository: ""   # empty: <registry>/api
