@@ -43,6 +43,9 @@ spec:
             {{- if .Values.analytics.anthropicFederation.enabled }}
             {{- include "ravenhold.anthropicFederationMount" . | nindent 12 }}
             {{- end }}
+            {{- if eq .Values.keyring.provider "vault-transit" }}
+            {{- include "ravenhold.keyringTokenMount" . | nindent 12 }}
+            {{- end }}
           {{- with .Values.bootstrap.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -52,5 +55,8 @@ spec:
           emptyDir: {}
         {{- if .Values.analytics.anthropicFederation.enabled }}
         {{- include "ravenhold.anthropicFederationVolume" . | nindent 8 }}
+        {{- end }}
+        {{- if eq .Values.keyring.provider "vault-transit" }}
+        {{- include "ravenhold.keyringTokenVolume" . | nindent 8 }}
         {{- end }}
 {{- end }}
