@@ -85,8 +85,7 @@ Database credentials as env vars, for the $(DB_USER)/$(DB_PASSWORD) references b
 
 {{/*
 The KEYRING__* environment (how data keys are wrapped), the only template that builds it. Call with
-(dict "ctx" . "component" "api"); the component picks the default OpenBao role "ravenhold-<component>" unless
-keyring.vault.auth.role is set. The KEYRING__VAULT__* entries are emitted only for the vault-transit provider.
+(dict "ctx" . "component" "api"); the component picks the OpenBao role "<keyring.vault.auth.role>-<component>". The KEYRING__VAULT__* entries are emitted only for the vault-transit provider.
 */}}
 {{- define "ravenhold.keyringEnv" -}}
 {{- $k := .ctx.Values.keyring }}
@@ -110,7 +109,7 @@ keyring.vault.auth.role is set. The KEYRING__VAULT__* entries are emitted only f
 - name: KEYRING__VAULT__AUTH__METHOD
   value: {{ $v.auth.method | quote }}
 - name: KEYRING__VAULT__AUTH__ROLE
-  value: {{ $v.auth.role | default (printf "ravenhold-%s" .component) | quote }}
+  value: {{ printf "%s-%s" (required "keyring.vault.auth.role is required when keyring.provider is vault-transit" $v.auth.role) .component | quote }}
 - name: KEYRING__VAULT__AUTH__MOUNT
   value: {{ $v.auth.mount | quote }}
 - name: KEYRING__VAULT__AUTH__JWTPATH
@@ -121,6 +120,31 @@ keyring.vault.auth.role is set. The KEYRING__VAULT__* entries are emitted only f
 {{- end }}
 - name: KEYRING__VAULT__TIMEOUTSECONDS
   value: {{ $v.timeoutSeconds | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+The projected service-account token OpenBao logs in with, under the vault-transit provider only. The mount
+directory and the projected file name are both cut from keyring.vault.auth.jwtPath, so the file mounted is
+exactly the one KEYRING__VAULT__AUTH__JWTPATH names. Call with the root context.
+*/}}
+{{- define "ravenhold.keyringTokenMount" -}}
+{{- if eq .Values.keyring.provider "vault-transit" }}
+- name: openbao-token
+  mountPath: {{ dir .Values.keyring.vault.auth.jwtPath | quote }}
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{- define "ravenhold.keyringTokenVolume" -}}
+{{- if eq .Values.keyring.provider "vault-transit" }}
+- name: openbao-token
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: {{ .Values.keyring.vault.auth.audience | quote }}
+          expirationSeconds: {{ .Values.keyring.vault.auth.expirationSeconds }}
+          path: {{ base .Values.keyring.vault.auth.jwtPath | quote }}
 {{- end }}
 {{- end }}
 

@@ -38,9 +38,11 @@ keyring:
     namespace: ""            # OpenBao namespace; empty for none
     auth:
       method: kubernetes     # auth method of the login
-      role: ""               # empty: ravenhold-<component> (api, analytics, gateway-controller)
+      role: ravenhold        # role prefix: each pod logs in as <role>-<component> (api, analytics, gateway-controller), the roles openbao/transit/setup.sh writes
       mount: kubernetes      # auth mount path
-      jwtPath: /var/run/secrets/openbao/token   # service-account token file the login reads
+      audience: openbao      # audience of the projected service-account token; the roles' audience
+      expirationSeconds: 3600  # lifetime of the projected token (600 or more); the kubelet rotates it
+      jwtPath: /var/run/secrets/openbao/token   # service-account token file the login reads; the token is mounted exactly here
     caCertFile: ""           # CA bundle file for the OpenBao TLS certificate; empty for the system roots
     timeoutSeconds: 10       # per-request timeout
 
