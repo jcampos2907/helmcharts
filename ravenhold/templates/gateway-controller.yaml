@@ -122,7 +122,7 @@ spec:
           env:
             {{- if .Values.database.existingSecret }}
             {{- include "ravenhold.dbCreds" . | nindent 12 }}
-            {{- include "ravenhold.analyticsDatabaseEnv" . | nindent 12 }}
+            {{- include "ravenhold.analyticsDatabaseEnv" (dict "ctx" . "application" "ravenhold-gateway-controller") | nindent 12 }}
             {{- end }}
             {{- include "ravenhold.keyringEnv" (dict "ctx" . "component" "gateway-controller") | nindent 12 }}
             - name: GATEWAY_NAMESPACE

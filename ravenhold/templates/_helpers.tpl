@@ -228,10 +228,11 @@ audience and IDs (all from analytics.anthropicFederation). Env entries, the volu
 DATABASE_URL (named for pg_stat_activity) and the analytics process's connection cap, rendered together wherever analytics code reads the database.
 */}}
 {{- define "ravenhold.analyticsDatabaseEnv" }}
+{{- $ctx := .ctx }}
 - name: DATABASE_URL
-  value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:%v/%s?sslmode=%s&application_name=ravenhold-analytics" .Values.database.host .Values.database.port .Values.database.name .Values.database.sslMode | quote }}
+  value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:%v/%s?sslmode=%s&application_name=%s" $ctx.Values.database.host $ctx.Values.database.port $ctx.Values.database.name $ctx.Values.database.sslMode .application | quote }}
 - name: DATABASE_MAX_CONNECTIONS
-  value: {{ .Values.database.analytics.maxConnections | quote }}
+  value: {{ $ctx.Values.database.analytics.maxConnections | quote }}
 {{- end }}
 
 {{/*
@@ -246,7 +247,7 @@ URL with its credentials, and the Anthropic federation variables. RSSHUB_URL is 
 {{- end }}
 {{- if .Values.database.existingSecret }}
 {{- include "ravenhold.dbCreds" . }}
-{{- include "ravenhold.analyticsDatabaseEnv" . }}
+{{- include "ravenhold.analyticsDatabaseEnv" (dict "ctx" . "application" "ravenhold-analytics") }}
 {{- end }}
 {{- include "ravenhold.keyringEnv" (dict "ctx" . "component" "analytics") | nindent 0 }}
 {{- if .Values.analytics.anthropicFederation.enabled }}
