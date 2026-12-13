@@ -156,7 +156,7 @@ The Job deliberately never sets Migrations__RunOnBoot, so the boot block (migrat
 {{- if .Values.database.existingSecret }}
 {{- include "ravenhold.dbCreds" . }}
 - name: ConnectionStrings__Default
-  value: {{ printf "Host=%s;Port=%v;Database=%s;Username=$(DB_USER);Password=$(DB_PASSWORD);SSL Mode=%s" (required "database.host is required with database.existingSecret" .Values.database.host) .Values.database.port .Values.database.name (.Values.database.sslMode | title) | quote }}
+  value: {{ printf "Host=%s;Port=%v;Database=%s;Username=$(DB_USER);Password=$(DB_PASSWORD);SSL Mode=%s;Maximum Pool Size=%v;Application Name=ravenhold-api" (required "database.host is required with database.existingSecret" .Values.database.host) .Values.database.port .Values.database.name (.Values.database.sslMode | title) .Values.database.api.maxPoolSize | quote }}
 {{- end }}
 {{- range $k, $v := .Values.api.env }}
 - name: {{ $k }}
@@ -225,6 +225,17 @@ audience and IDs (all from analytics.anthropicFederation). Env entries, the volu
 {{- end }}
 
 {{/*
+DATABASE_URL (named for pg_stat_activity) and the analytics process's connection cap, rendered together wherever analytics code reads the database.
+*/}}
+{{- define "ravenhold.analyticsDatabaseEnv" }}
+{{- $ctx := .ctx }}
+- name: DATABASE_URL
+  value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:%v/%s?sslmode=%s&application_name=%s" $ctx.Values.database.host $ctx.Values.database.port $ctx.Values.database.name $ctx.Values.database.sslMode .application | quote }}
+- name: DATABASE_MAX_CONNECTIONS
+  value: {{ $ctx.Values.database.analytics.maxConnections | quote }}
+{{- end }}
+
+{{/*
 Environment shared by the analytics Deployment and the bootstrap Job: the plain analytics.env values, the database
 URL with its credentials, and the Anthropic federation variables. RSSHUB_URL is added by the Deployment alone
 (the Job has no RSSHub sidecar). The IBKR variables follow in "ravenhold.analyticsIbEnv".
@@ -236,8 +247,7 @@ URL with its credentials, and the Anthropic federation variables. RSSHUB_URL is 
 {{- end }}
 {{- if .Values.database.existingSecret }}
 {{- include "ravenhold.dbCreds" . }}
-- name: DATABASE_URL
-  value: {{ printf "postgresql://$(DB_USER):$(DB_PASSWORD)@%s:%v/%s?sslmode=%s" .Values.database.host .Values.database.port .Values.database.name .Values.database.sslMode | quote }}
+{{- include "ravenhold.analyticsDatabaseEnv" (dict "ctx" . "application" "ravenhold-analytics") }}
 {{- end }}
 {{- include "ravenhold.keyringEnv" (dict "ctx" . "component" "analytics") | nindent 0 }}
 {{- if .Values.analytics.anthropicFederation.enabled }}
