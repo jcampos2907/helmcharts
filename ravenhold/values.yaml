@@ -24,6 +24,10 @@ database:
   port: 5432
   name: ravenhold
   sslMode: prefer
+  api:
+    maxPoolSize: 20          # Npgsql Maximum Pool Size of the API's pools
+  analytics:
+    maxConnections: 40       # DATABASE_MAX_CONNECTIONS: the analytics scheduler's process-wide connection cap
 
 # Empty image tags fall back to the Chart appVersion. CI pins each component's tag (the commit it was built from).
 
