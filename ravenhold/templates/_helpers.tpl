@@ -96,6 +96,10 @@ The KEYRING__* environment (how data keys are wrapped), the only template that b
   value: {{ $k.provider | quote }}
 - name: KEYRING__KEYPREFIX
   value: {{ $k.keyPrefix | quote }}
+{{- if and (eq .component "api") $k.cache $k.cache.ttlSeconds }}
+- name: KEYRING__CACHE__TTLSECONDS
+  value: {{ $k.cache.ttlSeconds | quote }}
+{{- end }}
 {{- if eq $k.provider "vault-transit" }}
 {{- $v := $k.vault }}
 - name: KEYRING__VAULT__ADDRESS

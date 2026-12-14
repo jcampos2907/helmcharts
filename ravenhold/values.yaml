@@ -36,6 +36,8 @@ database:
 keyring:
   provider: local            # local | vault-transit
   keyPrefix: ravenhold       # prefix of the Transit key names (ravenhold-<holder>)
+  cache:
+    ttlSeconds: 60           # KEYRING__CACHE__TTLSECONDS on the api: unwrapped data-key cache lifetime; empty for none
   vault:                     # read only with provider vault-transit
     address: ""              # OpenBao URL, e.g. https://vault.example.org
     mount: transit           # Transit mount path
